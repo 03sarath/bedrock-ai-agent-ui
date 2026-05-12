@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Bedrock Agent Chat</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #f0f2f5;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      background: #232f3e;
+      color: #fff;
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    header .logo { font-size: 22px; }
+    header h1 { font-size: 18px; font-weight: 600; }
+    header .subtitle { font-size: 12px; color: #aab7c4; margin-top: 2px; }
+
+    .layout {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: 280px;
+      background: #fff;
+      border-right: 1px solid #dde3ea;
+      display: flex;
+      flex-direction: column;
+      padding: 16px;
+      gap: 16px;
+      overflow-y: auto;
+    }
+    .sidebar h2 { font-size: 13px; font-weight: 600; color: #6b7280; text-transform: uppercase; letter-spacing: 0.05em; }
+
+    .form-group { display: flex; flex-direction: column; gap: 4px; }
+    .form-group label { font-size: 12px; color: #374151; font-weight: 500; }
+    .form-group input {
+      padding: 8px 10px;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      font-size: 13px;
+      color: #111827;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .form-group input:focus { border-color: #f90; }
+
+    .session-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .session-id-display {
+      font-size: 11px;
+      font-family: monospace;
+      color: #374151;
+      word-break: break-all;
+      background: #e5e7eb;
+      padding: 6px 8px;
+      border-radius: 4px;
+      min-height: 30px;
+    }
+    #session-status {
+      font-size: 11px;
+      color: #6b7280;
+      text-align: center;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      border: none;
+      transition: background 0.15s, opacity 0.15s;
+    }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary { background: #f90; color: #111; }
+    .btn-primary:hover:not(:disabled) { background: #e68a00; }
+    .btn-secondary { background: #e5e7eb; color: #374151; }
+    .btn-secondary:hover:not(:disabled) { background: #d1d5db; }
+    .btn-full { width: 100%; }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: #374151;
+    }
+    .toggle-row input[type="checkbox"] { width: 14px; height: 14px; cursor: pointer; }
+
+    /* Chat area */
+    .chat-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .message {
+      max-width: 72%;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .message.user { align-self: flex-end; align-items: flex-end; }
+    .message.agent { align-self: flex-start; align-items: flex-start; }
+
+    .bubble {
+      padding: 12px 16px;
+      border-radius: 16px;
+      font-size: 14px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+    }
+    .message.user .bubble { background: #232f3e; color: #fff; border-bottom-right-radius: 4px; }
+    .message.agent .bubble { background: #fff; color: #111827; border: 1px solid #e5e7eb; border-bottom-left-radius: 4px; }
+    .message.error .bubble { background: #fef2f2; color: #b91c1c; border: 1px solid #fca5a5; border-bottom-left-radius: 4px; }
+
+    .msg-label { font-size: 11px; color: #9ca3af; }
+
+    .welcome {
+      text-align: center;
+      color: #6b7280;
+      padding: 48px 24px;
+    }
+    .welcome .icon { font-size: 48px; margin-bottom: 12px; }
+    .welcome h2 { font-size: 20px; color: #374151; margin-bottom: 8px; }
+    .welcome p { font-size: 14px; }
+
+    /* Typing indicator */
+    .typing-bubble {
+      display: flex;
+      gap: 4px;
+      padding: 12px 16px;
+      background: #fff;
+      border: 1px solid #e5e7eb;
+      border-radius: 16px;
+      border-bottom-left-radius: 4px;
+      width: fit-content;
+    }
+    .dot {
+      width: 8px; height: 8px;
+      background: #9ca3af;
+      border-radius: 50%;
+      animation: bounce 1.2s infinite ease-in-out;
+    }
+    .dot:nth-child(2) { animation-delay: 0.2s; }
+    .dot:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes bounce {
+      0%, 80%, 100% { transform: translateY(0); }
+      40% { transform: translateY(-6px); }
+    }
+
+    /* Input bar */
+    .input-bar {
+      padding: 16px 24px;
+      background: #fff;
+      border-top: 1px solid #e5e7eb;
+      display: flex;
+      gap: 10px;
+      align-items: flex-end;
+    }
+    #query-input {
+      flex: 1;
+      padding: 10px 14px;
+      border: 1px solid #d1d5db;
+      border-radius: 10px;
+      font-size: 14px;
+      resize: none;
+      outline: none;
+      max-height: 120px;
+      line-height: 1.5;
+      font-family: inherit;
+    }
+    #query-input:focus { border-color: #f90; }
+    #send-btn { padding: 10px 20px; font-size: 14px; border-radius: 10px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <span class="logo">&#x1F916;</span>
+  <div>
+    <h1>Bedrock Agent Chat</h1>
+    <div class="subtitle">Amazon Bedrock — Restaurant Assistant</div>
+  </div>
+</header>
+
+<div class="layout">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <h2>Configuration</h2>
+
+    <div class="form-group">
+      <label for="agent-id">Agent ID</label>
+      <input type="text" id="agent-id" placeholder="e.g. ABCDEF1234" />
+    </div>
+
+    <div class="form-group">
+      <label for="alias-id">Alias ID</label>
+      <input type="text" id="alias-id" value="{{ default_alias_id }}" placeholder="TSTALIASID" />
+    </div>
+
+    <h2>Session</h2>
+
+    <div class="session-box">
+      <div class="form-group">
+        <label>Current Session ID</label>
+        <div class="session-id-display" id="session-id-display">—</div>
+      </div>
+      <div id="session-status">No active session</div>
+      <button class="btn btn-primary btn-full" id="new-session-btn" onclick="createNewSession()">
+        &#x2795; New Session
+      </button>
+      <div style="text-align:center; font-size:11px; color:#9ca3af;">— or use existing —</div>
+      <div class="form-group">
+        <label for="existing-session-input">Existing Session ID</label>
+        <input type="text" id="existing-session-input" placeholder="Paste session ID here" />
+      </div>
+      <button class="btn btn-secondary btn-full" onclick="useExistingSession()">
+        &#x1F517; Use This Session
+      </button>
+    </div>
+
+    <div class="toggle-row">
+      <input type="checkbox" id="enable-trace" />
+      <label for="enable-trace">Enable trace logging</label>
+    </div>
+  </aside>
+
+  <!-- Chat -->
+  <main class="chat-area">
+    <div class="messages" id="messages">
+      <div class="welcome" id="welcome-msg">
+        <div class="icon">&#x1F37D;&#xFE0F;</div>
+        <h2>Restaurant Assistant</h2>
+        <p>Configure your Agent ID and start or load a session to begin chatting.</p>
+      </div>
+    </div>
+
+    <div class="input-bar">
+      <textarea id="query-input" rows="1"
+        placeholder="Ask about the menu, make a reservation..."
+        onkeydown="handleKey(event)"
+        oninput="autoResize(this)"></textarea>
+      <button class="btn btn-primary" id="send-btn" onclick="sendMessage()">Send &#x27A4;</button>
+    </div>
+  </main>
+</div>
+
+<script>
+  let currentSessionId = null;
+
+  function autoResize(el) {
+    el.style.height = 'auto';
+    el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+  }
+
+  function handleKey(e) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      sendMessage();
+    }
+  }
+
+  async function createNewSession() {
+    const btn = document.getElementById('new-session-btn');
+    btn.disabled = true;
+    btn.textContent = 'Creating...';
+    try {
+      const res = await fetch('/new_session', { method: 'POST' });
+      const data = await res.json();
+      setSession(data.session_id, 'new');
+    } catch (e) {
+      alert('Failed to create session: ' + e.message);
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = '&#x2795; New Session';
+    }
+  }
+
+  function useExistingSession() {
+    const val = document.getElementById('existing-session-input').value.trim();
+    if (!val) { alert('Please paste a session ID first.'); return; }
+    setSession(val, 'existing');
+  }
+
+  function setSession(id, type) {
+    currentSessionId = id;
+    document.getElementById('session-id-display').textContent = id;
+    document.getElementById('session-status').textContent =
+      type === 'new' ? '✅ New session created' : '🔗 Loaded existing session';
+    clearChat();
+  }
+
+  function clearChat() {
+    const container = document.getElementById('messages');
+    container.innerHTML = '';
+  }
+
+  function appendMessage(role, text) {
+    const welcome = document.getElementById('welcome-msg');
+    if (welcome) welcome.remove();
+
+    const container = document.getElementById('messages');
+    const wrapper = document.createElement('div');
+    wrapper.className = `message ${role}`;
+
+    const label = document.createElement('div');
+    label.className = 'msg-label';
+    label.textContent = role === 'user' ? 'You' : role === 'error' ? 'Error' : 'Agent';
+
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+    bubble.textContent = text;
+
+    wrapper.appendChild(label);
+    wrapper.appendChild(bubble);
+    container.appendChild(wrapper);
+    container.scrollTop = container.scrollHeight;
+    return wrapper;
+  }
+
+  function showTyping() {
+    const container = document.getElementById('messages');
+    const wrapper = document.createElement('div');
+    wrapper.className = 'message agent';
+    wrapper.id = 'typing-indicator';
+
+    const label = document.createElement('div');
+    label.className = 'msg-label';
+    label.textContent = 'Agent';
+
+    const typingBubble = document.createElement('div');
+    typingBubble.className = 'typing-bubble';
+    typingBubble.innerHTML = '<div class="dot"></div><div class="dot"></div><div class="dot"></div>';
+
+    wrapper.appendChild(label);
+    wrapper.appendChild(typingBubble);
+    container.appendChild(wrapper);
+    container.scrollTop = container.scrollHeight;
+  }
+
+  function removeTyping() {
+    const el = document.getElementById('typing-indicator');
+    if (el) el.remove();
+  }
+
+  async function sendMessage() {
+    const queryInput = document.getElementById('query-input');
+    const query = queryInput.value.trim();
+    const agentId = document.getElementById('agent-id').value.trim();
+    const aliasId = document.getElementById('alias-id').value.trim() || 'TSTALIASID';
+    const enableTrace = document.getElementById('enable-trace').checked;
+
+    if (!query) return;
+    if (!agentId) { alert('Please enter an Agent ID.'); return; }
+    if (!currentSessionId) { alert('Please create or load a session first.'); return; }
+
+    queryInput.value = '';
+    queryInput.style.height = 'auto';
+    document.getElementById('send-btn').disabled = true;
+
+    appendMessage('user', query);
+    showTyping();
+
+    try {
+      const res = await fetch('/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          query,
+          session_id: currentSessionId,
+          agent_id: agentId,
+          alias_id: aliasId,
+          enable_trace: enableTrace
+        })
+      });
+
+      const data = await res.json();
+      removeTyping();
+
+      if (!res.ok || data.error) {
+        appendMessage('error', data.error || 'Unknown error occurred.');
+      } else {
+        appendMessage('agent', data.response);
+      }
+    } catch (e) {
+      removeTyping();
+      appendMessage('error', 'Network error: ' + e.message);
+    } finally {
+      document.getElementById('send-btn').disabled = false;
+      queryInput.focus();
+    }
+  }
+</script>
+</body>
+</html>
