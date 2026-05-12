@@ -7,7 +7,7 @@ app = Flask(__name__)
 app.secret_key = os.environ.get('FLASK_SECRET_KEY', 'bedrock-agent-ui-secret')
 
 # Set via environment variable: export API_GATEWAY_URL=https://<id>.execute-api.<region>.amazonaws.com/prod/invoke
-API_GATEWAY_URL = os.environ.get('API_GATEWAY_URL', 'https://<your-api-id>.execute-api.<region>.amazonaws.com/prod/invoke')
+API_GATEWAY_URL = os.environ.get('API_GATEWAY_URL', 'https://3yidq9pgg2.execute-api.us-east-1.amazonaws.com/default/genai-app-may26')
 
 DEFAULT_ALIAS_ID = 'TSTALIASID'
 
